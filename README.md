@@ -107,11 +107,9 @@ Ensure the following are installed:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ticket-management-system.git
+git clone https://github.com/akul-bharadwaj/ticket-management-system.git
 cd ticket-management-system
 ```
-
-Replace `YOUR_USERNAME` with your GitHub username.
 
 ### 2. Configure the Backend
 
