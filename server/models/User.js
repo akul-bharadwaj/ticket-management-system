@@ -28,7 +28,7 @@ const userSchema = new Schema(
 
     role: {
       type: String,
-      enum: ["requester", "employee"],
+      enum: ["admin", "requester", "employee"],
       required: true,
       default: "requester",
     },
