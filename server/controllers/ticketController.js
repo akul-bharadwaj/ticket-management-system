@@ -2,33 +2,37 @@ import Ticket from "../models/Ticket.js";
 
 export const createTicket = async (req, res) => {
   try {
-    const { title, description, createdBy } = req.body;
+    const { title, description, phoneNo, createdBy } = req.body;
 
-    if (
-      !title ||
-      !description ||
-      !createdBy?.name ||
-      !createdBy?.email ||
-      !createdBy?.phoneNo
-    ) {
+    // Supports the current frontend format temporarily.
+    const requesterPhoneNo = phoneNo || createdBy?.phoneNo;
+
+    if (!title?.trim() || !description?.trim() || !requesterPhoneNo?.trim()) {
       return res.status(400).json({
         success: false,
-        message:
-          "Title, description, requester name, email and phone number are required",
+        message: "Title, description and phone number are required",
       });
     }
 
     const ticket = await Ticket.create({
-      title,
-      description,
-      createdBy,
+      title: title.trim(),
+      description: description.trim(),
+
+      // Name and email come from the authenticated user.
+      createdBy: {
+        name: req.user.name,
+        email: req.user.email,
+        phoneNo: requesterPhoneNo.trim(),
+      },
+
       status: "Created",
+
       history: [
         {
           level: "Requester",
           actor: {
-            id: createdBy.email,
-            name: createdBy.name,
+            id: req.user._id.toString(),
+            name: req.user.name,
           },
           action: "Created",
           comment: "Ticket created by requester",
@@ -97,13 +101,12 @@ export const getTicketsByEmployeeLevel = async (req, res) => {
 export const processTicket = async (req, res) => {
   try {
     const { id } = req.params;
-    const { employeeLevel, actor, targetStatus, comment = "" } = req.body;
+    const { targetStatus, comment = "" } = req.body;
 
-    if (!employeeLevel || !actor?.id || !actor?.name || !targetStatus) {
+    if (!targetStatus) {
       return res.status(400).json({
         success: false,
-        message:
-          "Employee level, actor ID, actor name and target status are required",
+        message: "Target status is required",
       });
     }
 
@@ -115,6 +118,8 @@ export const processTicket = async (req, res) => {
         message: "Ticket not found",
       });
     }
+
+    const employeeLevel = req.user.employeeLevel;
 
     const workflowRules = {
       1: {
@@ -134,9 +139,9 @@ export const processTicket = async (req, res) => {
     const rule = workflowRules[employeeLevel];
 
     if (!rule) {
-      return res.status(400).json({
+      return res.status(403).json({
         success: false,
-        message: "Employee level must be 1, 2 or 3",
+        message: "A valid employee level is required",
       });
     }
 
@@ -161,8 +166,8 @@ export const processTicket = async (req, res) => {
     ticket.history.push({
       level: `Level ${employeeLevel}`,
       actor: {
-        id: actor.id,
-        name: actor.name,
+        id: req.user._id.toString(),
+        name: req.user.name,
       },
       action: targetStatus === "Resolved" ? "Resolved" : "Processed",
       comment,
@@ -199,14 +204,7 @@ export const processTicket = async (req, res) => {
 export const closeTicket = async (req, res) => {
   try {
     const { id } = req.params;
-    const { requesterEmail, comment = "" } = req.body;
-
-    if (!requesterEmail) {
-      return res.status(400).json({
-        success: false,
-        message: "Requester email is required",
-      });
-    }
+    const { comment = "" } = req.body;
 
     const ticket = await Ticket.findById(id);
 
@@ -224,12 +222,10 @@ export const closeTicket = async (req, res) => {
       });
     }
 
-    if (
-      ticket.createdBy.email.toLowerCase() !== requesterEmail.toLowerCase()
-    ) {
+    if (ticket.createdBy.email !== req.user.email) {
       return res.status(403).json({
         success: false,
-        message: "Only the original requester can confirm ticket closure",
+        message: "You can close only tickets created by your account",
       });
     }
 
@@ -238,11 +234,11 @@ export const closeTicket = async (req, res) => {
     ticket.history.push({
       level: "Requester",
       actor: {
-        id: ticket.createdBy.email,
-        name: ticket.createdBy.name,
+        id: req.user._id.toString(),
+        name: req.user.name,
       },
       action: "Closed",
-      comment: comment || "Closure confirmed by requester",
+      comment: comment.trim() || "Closure confirmed by requester",
     });
 
     await ticket.save();
@@ -272,22 +268,12 @@ export const closeTicket = async (req, res) => {
 
 export const getTicketsByRequester = async (req, res) => {
   try {
-    const { email } = req.params;
-
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: "Requester email is required",
-      });
-    }
-
     const tickets = await Ticket.find({
-      "createdBy.email": email.toLowerCase(),
+      "createdBy.email": req.user.email,
     }).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
-      requesterEmail: email,
       count: tickets.length,
       tickets,
     });
