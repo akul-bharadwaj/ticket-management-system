@@ -1,43 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import {
   closeTicket,
   getTicketsByRequester,
 } from "../services/ticketApi";
 
 function RequesterDashboard() {
-  const [email, setEmail] = useState("");
+  const { user } = useAuth();
+
   const [tickets, setTickets] = useState([]);
   const [closureComments, setClosureComments] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [closingTicketId, setClosingTicketId] = useState("");
-  const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const handleSearch = async (event) => {
-    event.preventDefault();
+  useEffect(() => {
+    const fetchTickets = async () => {
+      try {
+        setIsLoading(true);
+        setError("");
 
-    if (!email.trim()) {
-      setError("Requester email is required.");
-      return;
-    }
+        const response = await getTicketsByRequester();
+        setTickets(response.tickets);
+      } catch (error) {
+        setError(error.message);
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
-    try {
-      setIsLoading(true);
-      setError("");
-      setSuccessMessage("");
-      setHasSearched(true);
-
-      const response = await getTicketsByRequester(email.trim());
-      setTickets(response.tickets);
-    } catch (error) {
-      setError(error.message);
-      setTickets([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    fetchTickets();
+  }, []);
 
   const handleClosureCommentChange = (ticketId, value) => {
     setClosureComments((previousComments) => ({
@@ -53,7 +48,6 @@ function RequesterDashboard() {
       setSuccessMessage("");
 
       const response = await closeTicket(ticketId, {
-        requesterEmail: email.trim(),
         comment: closureComments[ticketId] || "",
       });
 
@@ -80,27 +74,16 @@ function RequesterDashboard() {
     <main>
       <Link to="/">← Back to Home</Link>
 
-      <h1>Requester Dashboard</h1>
-      <p>Enter your email address to view and manage your tickets.</p>
+      <h1>My Tickets</h1>
+      <p>
+        Signed in as <strong>{user.name}</strong> ({user.email})
+      </p>
 
-      <form onSubmit={handleSearch} className="requester-search-form">
-        <div className="form-group">
-          <label htmlFor="requester-email">Requester Email</label>
-
-          <input
-            id="requester-email"
-            type="email"
-            value={email}
-            placeholder="name@example.com"
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </div>
-
-        <button type="submit" disabled={isLoading}>
-          {isLoading ? "Searching..." : "View My Tickets"}
-        </button>
-      </form>
+      <div className="dashboard-actions">
+        <Link to="/create-ticket" className="primary-link-button">
+          Create New Ticket
+        </Link>
+      </div>
 
       {successMessage && (
         <p className="success-message">{successMessage}</p>
@@ -108,8 +91,10 @@ function RequesterDashboard() {
 
       {error && <p className="error-message">{error}</p>}
 
-      {hasSearched && !isLoading && !error && tickets.length === 0 && (
-        <p>No tickets were found for this email address.</p>
+      {isLoading && <p>Loading your tickets...</p>}
+
+      {!isLoading && !error && tickets.length === 0 && (
+        <p>You have not created any tickets yet.</p>
       )}
 
       {!isLoading && tickets.length > 0 && (

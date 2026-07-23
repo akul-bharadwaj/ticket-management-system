@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function HomePage() {
+  const { user, isAuthenticated, isAuthLoading } = useAuth();
+
   return (
     <main className="home-page">
       <section className="hero-section">
@@ -13,51 +16,87 @@ function HomePage() {
           resolve issues and confirm closure through one central application.
         </p>
 
-        <div className="hero-actions">
-          <Link to="/create-ticket" className="primary-link-button">
-            Create a Ticket
-          </Link>
+        {!isAuthLoading && (
+          <div className="hero-actions">
+            {!isAuthenticated && (
+               <Link to="/login" className="primary-link-button">
+                  Login
+               </Link>
+            )}
 
-          <Link to="/requester" className="secondary-link-button">
-            View My Tickets
-          </Link>
-        </div>
+            {isAuthenticated && user.role === "requester" && (
+              <>
+                <Link
+                  to="/create-ticket"
+                  className="primary-link-button"
+                >
+                  Create a Ticket
+                </Link>
+
+                <Link
+                  to="/requester"
+                  className="secondary-link-button"
+                >
+                  View My Tickets
+                </Link>
+              </>
+            )}
+
+            {isAuthenticated && user.role === "employee" && (
+              <Link
+                to={`/employee/${user.employeeLevel}`}
+                className="primary-link-button"
+              >
+                Open Level {user.employeeLevel} Dashboard
+              </Link>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="feature-grid">
         <article className="feature-card">
           <span className="feature-number">01</span>
           <h2>Create</h2>
-          <p>Requesters submit issues with their contact details.</p>
+          <p>
+            Authenticated requesters submit issues with their contact
+            details.
+          </p>
         </article>
 
         <article className="feature-card">
           <span className="feature-number">02</span>
           <h2>Process</h2>
-          <p>Employees handle tickets through Level 1, Level 2 and Level 3.</p>
+          <p>
+            Authorised employees process tickets at their assigned level.
+          </p>
         </article>
 
         <article className="feature-card">
           <span className="feature-number">03</span>
           <h2>Track</h2>
-          <p>Every action, employee, comment and timestamp is recorded.</p>
+          <p>
+            Every action, employee, comment and timestamp is recorded.
+          </p>
         </article>
 
         <article className="feature-card">
           <span className="feature-number">04</span>
           <h2>Close</h2>
-          <p>The requester confirms closure after the issue is resolved.</p>
+          <p>
+            Only the original requester can confirm closure after
+            resolution.
+          </p>
         </article>
       </section>
 
       <section className="employee-access">
-        <h2>Employee Access</h2>
+        <h2>Role-Based Access</h2>
 
-        <div className="employee-level-links">
-          <Link to="/employee/1">Level 1 Dashboard</Link>
-          <Link to="/employee/2">Level 2 Dashboard</Link>
-          <Link to="/employee/3">Level 3 Dashboard</Link>
-        </div>
+        <p>
+          Requesters can create and manage their own tickets. Employees
+          can access only the processing queue assigned to their account.
+        </p>
       </section>
     </main>
   );

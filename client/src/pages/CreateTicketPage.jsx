@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { createTicket } from "../services/ticketApi";
 
 const initialFormData = {
   title: "",
   description: "",
-  name: "",
-  email: "",
   phoneNo: "",
 };
 
 function CreateTicketPage() {
+  const { user } = useAuth();
+
   const [formData, setFormData] = useState(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
@@ -28,22 +29,16 @@ function CreateTicketPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    setIsSubmitting(true);
-    setMessage("");
-    setCreatedTicketId("");
-
-    const ticketData = {
-      title: formData.title,
-      description: formData.description,
-      createdBy: {
-        name: formData.name,
-        email: formData.email,
-        phoneNo: formData.phoneNo,
-      },
-    };
-
     try {
-      const response = await createTicket(ticketData);
+      setIsSubmitting(true);
+      setMessage("");
+      setCreatedTicketId("");
+
+      const response = await createTicket({
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        phoneNo: formData.phoneNo.trim(),
+      });
 
       setMessage(response.message);
       setCreatedTicketId(response.ticket._id);
@@ -60,11 +55,15 @@ function CreateTicketPage() {
       <Link to="/">← Back to Home</Link>
 
       <h1>Create Ticket</h1>
-      <p>Enter the issue and requester details below.</p>
+
+      <p>
+        Creating ticket as <strong>{user.name}</strong> ({user.email})
+      </p>
 
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label htmlFor="title">Ticket Title</label>
+
           <input
             id="title"
             name="title"
@@ -77,6 +76,7 @@ function CreateTicketPage() {
 
         <div className="form-group">
           <label htmlFor="description">Description</label>
+
           <textarea
             id="description"
             name="description"
@@ -88,31 +88,8 @@ function CreateTicketPage() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="name">Requester Name</label>
-          <input
-            id="name"
-            name="name"
-            type="text"
-            value={formData.name}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="email">Requester Email</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <div className="form-group">
           <label htmlFor="phoneNo">Phone Number</label>
+
           <input
             id="phoneNo"
             name="phoneNo"
@@ -133,9 +110,13 @@ function CreateTicketPage() {
           <p>{message}</p>
 
           {createdTicketId && (
-            <p>
-              <strong>Ticket ID:</strong> {createdTicketId}
-            </p>
+            <>
+              <p>
+                <strong>Ticket ID:</strong> {createdTicketId}
+              </p>
+
+              <Link to="/requester">View My Tickets</Link>
+            </>
           )}
         </div>
       )}

@@ -1,27 +1,21 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import {
   getTicketsByEmployeeLevel,
   processTicket,
 } from "../services/ticketApi";
 
 function EmployeeDashboard() {
-  const { level } = useParams();
+  const { user } = useAuth();
+  const level = user.employeeLevel;
 
   const [tickets, setTickets] = useState([]);
+  const [ticketActions, setTicketActions] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [processingTicketId, setProcessingTicketId] = useState("");
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-
-  const [employee, setEmployee] = useState({
-    id: "",
-    name: "",
-  });
-
-  const [ticketActions, setTicketActions] = useState({});
-
-  const isValidLevel = ["1", "2", "3"].includes(level);
 
   const nextStatusOptions = {
     1: ["Level 2", "Resolved"],
@@ -30,18 +24,7 @@ function EmployeeDashboard() {
   };
 
   useEffect(() => {
-    setEmployee({
-      id: `EMP-L${level}-001`,
-      name: `Level ${level} Employee`,
-    });
-
     const fetchTickets = async () => {
-      if (!isValidLevel) {
-        setError("Employee level must be 1, 2 or 3.");
-        setIsLoading(false);
-        return;
-      }
-
       try {
         setIsLoading(true);
         setError("");
@@ -57,16 +40,7 @@ function EmployeeDashboard() {
     };
 
     fetchTickets();
-  }, [level, isValidLevel]);
-
-  const handleEmployeeChange = (event) => {
-    const { name, value } = event.target;
-
-    setEmployee((previousEmployee) => ({
-      ...previousEmployee,
-      [name]: value,
-    }));
-  };
+  }, [level]);
 
   const handleTicketActionChange = (ticketId, field, value) => {
     setTicketActions((previousActions) => ({
@@ -79,19 +53,9 @@ function EmployeeDashboard() {
   };
 
   const handleProcessTicket = async (ticketId) => {
-    if (!employee.id.trim() || !employee.name.trim()) {
-      setError("Employee ID and employee name are required.");
-      return;
-    }
-
     const ticketAction = ticketActions[ticketId] || {};
 
     const processData = {
-      employeeLevel: Number(level),
-      actor: {
-        id: employee.id,
-        name: employee.name,
-      },
       targetStatus:
         ticketAction.targetStatus || nextStatusOptions[level][0],
       comment: ticketAction.comment || "",
@@ -106,10 +70,15 @@ function EmployeeDashboard() {
 
       setSuccessMessage(response.message);
 
-      // The ticket has moved out of the current employee queue.
       setTickets((previousTickets) =>
         previousTickets.filter((ticket) => ticket._id !== ticketId)
       );
+
+      setTicketActions((previousActions) => {
+        const updatedActions = { ...previousActions };
+        delete updatedActions[ticketId];
+        return updatedActions;
+      });
     } catch (error) {
       setError(error.message);
     } finally {
@@ -117,54 +86,19 @@ function EmployeeDashboard() {
     }
   };
 
-  if (!isValidLevel) {
-    return (
-      <main>
-        <Link to="/">← Back to Home</Link>
-        <h1>Invalid Employee Level</h1>
-        <p>Please select Level 1, Level 2 or Level 3.</p>
-      </main>
-    );
-  }
-
   return (
     <main>
       <Link to="/">← Back to Home</Link>
 
       <h1>Level {level} Employee Dashboard</h1>
-      <p>View and process tickets assigned to Level {level}.</p>
 
-      <div className="level-navigation">
-        <Link to="/employee/1">Level 1</Link>
-        <Link to="/employee/2">Level 2</Link>
-        <Link to="/employee/3">Level 3</Link>
-      </div>
+      <p>
+        Signed in as <strong>{user.name}</strong> ({user.email})
+      </p>
 
-      <section className="employee-details">
-        <h2>Employee Details</h2>
-
-        <div className="form-group">
-          <label htmlFor="employee-id">Employee ID</label>
-          <input
-            id="employee-id"
-            name="id"
-            type="text"
-            value={employee.id}
-            onChange={handleEmployeeChange}
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="employee-name">Employee Name</label>
-          <input
-            id="employee-name"
-            name="name"
-            type="text"
-            value={employee.name}
-            onChange={handleEmployeeChange}
-          />
-        </div>
-      </section>
+      <p>
+        View and process tickets assigned to Level {level}.
+      </p>
 
       {successMessage && (
         <p className="success-message">{successMessage}</p>
