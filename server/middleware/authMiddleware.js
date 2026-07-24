@@ -89,3 +89,34 @@ export const authorizeEmployeeLevel = (req, res, next) => {
 
   next();
 };
+
+export const optionalAuth = async (req, res, next) => {
+  try {
+    const authorizationHeader = req.headers.authorization;
+
+    if (
+      !authorizationHeader ||
+      !authorizationHeader.startsWith("Bearer ")
+    ) {
+      req.user = null;
+      return next();
+    }
+
+    const token = authorizationHeader.split(" ")[1];
+
+    const decodedToken = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    const user = await User.findById(decodedToken.userId);
+
+    req.user = user || null;
+
+    return next();
+  } catch {
+    // An invalid or expired token should not block access to general help.
+    req.user = null;
+    return next();
+  }
+};

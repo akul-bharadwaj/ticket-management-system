@@ -7,6 +7,7 @@ import CreateTicketPage from "./pages/CreateTicketPage";
 import RequesterDashboard from "./pages/RequesterDashboard";
 import EmployeeDashboard from "./pages/EmployeeDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import HelpAssistant from "./components/HelpAssistant";
 
 function App() {
   return (
@@ -83,6 +84,8 @@ function App() {
 
         <Route path="*" element={<NavigateToHome />} />
       </Routes>
+
+      <HelpAssistant />
     </BrowserRouter>
   );
 }
